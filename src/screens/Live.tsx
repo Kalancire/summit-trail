@@ -7,7 +7,7 @@ import { Camera, Flag, Heart, Navigation, Pause, Play, Radio, Share2, Square, Un
 import MapView from '../components/MapView'
 import CheckpointSheet from '../components/CheckpointSheet'
 import { Back, Mini } from '../components/ui'
-import { KIND_LABEL, calc, dist, hav, hms, pace, title, type Cp, type Kind, type Pt, type Rec, type Trail } from '../lib/core'
+import { kcal, KIND_CFG, KIND_LABEL, calc, spd, dist, hav, hms, pace, title, type Cp, type Kind, type Pt, type Rec, type Trail } from '../lib/core'
 import { toAvatar } from '../lib/image'
 import { addRec, clearDraft, getDraft, getSettings, getUser, saveDraft, setSettings, useSettings } from '../lib/store'
 import { bearing, compass, cumDist, makeTrail, nearestOn, peakOf } from '../lib/trail'
@@ -32,6 +32,7 @@ export default function Live({ onExit, trail }: { onExit: (r: Rec | null, t?: Tr
   const [secs, setSecs] = useState(0)
   const [msg, setMsg] = useState('')
   const [kind, setKind] = useState<Kind>('hike')
+  const kindRef = useRef<Kind>('hike'); kindRef.current = kind
   const [asTrail, setAsTrail] = useState(false)               // "Save this as a trail"
   const [sheet, setSheet] = useState<Cp | null>(null)         // checkpoint being written
   const [ci, setCi] = useState(0)                             // check-in timer length (seconds, 0 = off)
@@ -91,7 +92,9 @@ export default function Live({ onExit, trail }: { onExit: (r: Rec | null, t?: Tr
     if ((!run.current && !auto.current) || a0 > 25) return
     const p: Pt = { lat, lng, alt: alt ?? 0, t: now }
     const l = ptsRef.current[ptsRef.current.length - 1]
-    if (l && hav(l, p) < 5) return
+    const cfg = KIND_CFG[kindRef.current]
+    if (l && hav(l, p) < cfg.minStep) return
+    if (l && l.t && now - l.t < 30000 && hav(l, p) / Math.max(1, (now - l.t) / 1000) > cfg.maxMs * 2.5) return // GPS jump: too fast for this activity
     ptsRef.current = [...ptsRef.current, p]; setPts(a => [...a, p]); lastMove.current = now
     if (auto.current) { auto.current = false; since.current = Date.now(); run.current = true; setSt('run'); setMsg('') }
   }
@@ -165,7 +168,7 @@ export default function Live({ onExit, trail }: { onExit: (r: Rec | null, t?: Tr
     if (!n) { n = prompt('Phone number of your emergency contact (they get the messages)')?.trim(); if (n) setSettings({ emPhone: n }) }
     return n || ''
   }
-  const sendCheckInAlert = (why = 'I have not checked in from my hike') => {
+  const sendCheckInAlert = (why = `I have not checked in from my ${KIND_LABEL[kindRef.current].toLowerCase()}`) => {
     const l = target(), n = phone(); if (!n) return
     const body = `${why}${trail ? ` on ${trail.name}` : ''} (Summit Trail).${l ? `\nLast known location: ${mapsLink(l.lat, l.lng)}${l.alt ? `\nAltitude: ${Math.round(l.alt)} m` : ''}` : ''}\nPlease try to reach me.`
     location.href = smsHref(n, body)
@@ -220,7 +223,7 @@ export default function Live({ onExit, trail }: { onExit: (r: Rec | null, t?: Tr
     lastK.current = k
     if (saver.current || getSettings().voice === false || !('speechSynthesis' in window)) return
     const s = elapsed(), w = units === 'km' ? 'kilometer' : 'mile'
-    speechSynthesis.speak(new SpeechSynthesisUtterance(`${k} ${w}${k > 1 ? 's' : ''}. Time ${Math.floor(s / 60)} minutes. Pace ${pace(d, s, units).replace(':', ' ')} per ${w}`))
+    speechSynthesis.speak(new SpeechSynthesisUtterance(`${k} ${w}${k > 1 ? 's' : ''}. Time ${Math.floor(s / 60)} minutes. ${kind === 'ride' ? `Speed ${spd(d, s, units)} ${units === 'km' ? 'kilometers' : 'miles'} per hour` : `Pace ${pace(d, s, units).replace(':', ' ')} per ${w}`}`))
   }, [d])
 
   const stopTrack = async () => {
@@ -266,7 +269,7 @@ export default function Live({ onExit, trail }: { onExit: (r: Rec | null, t?: Tr
   }, [])
 
   const startBg = (df: number) => BG.start(
-    { backgroundTitle: 'Summit Trail', backgroundMessage: 'Recording your hike…', requestPermissions: true, stale: false, distanceFilter: df },
+    { backgroundTitle: 'Summit Trail', backgroundMessage: `Recording your ${KIND_LABEL[kindRef.current].toLowerCase()}…`, requestPermissions: true, stale: false, distanceFilter: df },
     (l, e) => {
       if (e) { if (e.code === 'NOT_AUTHORIZED') { setMsg('Set location to "Allow all the time" so recording works with the screen off.'); BG.openSettings().catch(() => {}) } return }
       if (l) fix(l.latitude, l.longitude, l.altitude, l.accuracy)
@@ -308,8 +311,8 @@ export default function Live({ onExit, trail }: { onExit: (r: Rec | null, t?: Tr
   const finish = async () => {
     const s = elapsed(); run.current = false; since.current = 0; await stopTrack(); hrConn.current?.stop(); stopLive()
     if (d < 20 || s < 5) { alert('Too short to save. Record at least 20 m and 5 seconds, outdoors with GPS.'); clearDraft(); onExit(null); return }
-    const pk = peakOf(pts)
-    const r: Rec = { id: Date.now(), ts: Date.now() - s * 1000, distM: d, secs: s, gain: g, route: pts, cps, type: kind, ...(pk ? { peak: pk } : {}), ...(trail ? { trailId: trail.id } : {}), ...hrStat() }
+    const pk = kind === 'hike' ? peakOf(pts) : null
+    const r: Rec = { id: Date.now(), ts: Date.now() - s * 1000, distM: d, secs: s, gain: KIND_CFG[kind].climb ? g : 0, route: pts, cps, type: kind, ...(pk ? { peak: pk } : {}), ...(trail ? { trailId: trail.id } : {}), ...hrStat() }
     addRec(r); clearDraft()
     const t = asTrail && !trail ? makeTrail({ name: title(r), route: pts, wps: cps.map(c => ({ lat: c.lat, lng: c.lng, kind: c.kind ?? 'view', note: c.note, photo: c.photo })) }) : undefined
     onExit(r, t)
@@ -335,7 +338,7 @@ export default function Live({ onExit, trail }: { onExit: (r: Rec | null, t?: Tr
     const u = getUser()
     if (!cloudOn || !u || !navigator.onLine) { setMsg('Live sharing needs internet and your account'); return }
     const code = startLive(u.name, trail?.name); setLiveCode(code)
-    const web = liveWeb(code), text = `Follow my hike live on Summit Trail:\n${web || liveLink(code)}${web ? `\nOr in the app: ${liveLink(code)}` : ''}\nCode: ${code}`
+    const web = liveWeb(code), text = `Follow my ${KIND_LABEL[kind].toLowerCase()} live on Summit Trail:\n${web || liveLink(code)}${web ? `\nOr in the app: ${liveLink(code)}` : ''}\nCode: ${code}`
     try { if (native) await Share.share({ title: 'Live hike', text }); else if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); setMsg('Live link copied') } } catch { /* cancelled */ }
   }
 
@@ -358,9 +361,9 @@ export default function Live({ onExit, trail }: { onExit: (r: Rec | null, t?: Tr
         <p className="text-center font-mono text-5xl font-bold tabular-nums text-accent">{hms(secs)}</p>
         <div className="mt-4 grid grid-cols-4 text-center">
           <Mini label="Distance" value={dist(d, units)} />
-          <Mini label={`Pace /${units}`} value={pace(d, secs, units)} />
-          <Mini label="Climb" value={`${Math.round(g)} m`} />
-          <Mini label="Altitude" value={pts.length ? `${Math.round(pts[pts.length - 1].alt)} m` : '--'} />
+          {kind === 'ride' ? <Mini label={units === 'km' ? 'Speed km/h' : 'Speed mph'} value={spd(d, secs, units)} /> : <Mini label={`Pace /${units}`} value={pace(d, secs, units)} />}
+          {KIND_CFG[kind].climb ? <Mini label="Climb" value={`${Math.round(g)} m`} /> : <Mini label={units === 'km' ? 'Speed km/h' : 'Speed mph'} value={spd(d, secs, units)} />}
+          {kind === 'hike' ? <Mini label="Altitude" value={pts.length && pts[pts.length - 1].alt ? `${Math.round(pts[pts.length - 1].alt)} m` : '--'} /> : <Mini label="Calories" value={`${kcal(d, g, secs, kind)}`} />}
         </div>
         {trail && prog && (
           <div className="mt-3">
@@ -388,16 +391,16 @@ export default function Live({ onExit, trail }: { onExit: (r: Rec | null, t?: Tr
           <div className="mt-4 space-y-3 text-sm">
             {!trail && (
               <button onClick={() => setAsTrail(v => !v)} className="flex w-full items-center justify-between">
-                <span className="text-left"><b>Save this as a trail</b><span className="block text-xs text-mute">Turns this hike into a reusable trail</span></span>
+                <span className="text-left"><b>Save this as a trail</b><span className="block text-xs text-mute">Turns this {KIND_LABEL[kind].toLowerCase()} into a reusable trail</span></span>
                 <span className={`inset flex h-8 w-14 shrink-0 items-center rounded-full p-1 ${asTrail ? 'justify-end' : ''}`}><span className={`size-6 rounded-full ${asTrail ? 'grad' : 'bg-mute'}`} /></span>
               </button>
             )}
             <div>
               <span className="text-xs text-mute">Check-in timer: messages your contact if you are not done in time</span>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
-                {[...CHECKINS, ...(trail ? [Math.round((trail.estSecs * 1.5) / 60) * 60] : [])].map(v => (
+                {[...KIND_CFG[kind].checkins, ...(trail ? [Math.round((trail.estSecs * 1.5) / 60) * 60] : [])].map(v => (
                   <button key={v} onClick={() => pickCheckin(v)} className={`rounded-full px-3 py-1 text-xs font-bold ${ci === v ? 'grad text-white' : 'card text-mute'}`}>
-                    {v === 0 ? 'Off' : v < 36000 && !CHECKINS.includes(v) ? `Trail +50% (${Math.floor(v / 3600)}h ${Math.round((v % 3600) / 60)}m)` : `${v / 3600} h`}
+                    {v === 0 ? 'Off' : v < 36000 && !KIND_CFG[kind].checkins.includes(v) ? `Trail +50% (${Math.floor(v / 3600)}h ${Math.round((v % 3600) / 60)}m)` : v < 3600 ? `${v / 60} min` : `${v / 3600} h`}
                   </button>
                 ))}
               </div>

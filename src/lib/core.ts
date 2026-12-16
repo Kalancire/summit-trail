@@ -45,7 +45,16 @@ export function pace(m: number, s: number, u: Units) {
   const t = Math.round(s / (m / per(u)))
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`
 }
-export const kcal = (m: number, g: number) => Math.round((m / 1000) * 65 + g * 0.6)
+// what each activity really tracks: climb/altitude only matter on hills (hike, ride), not on a flat walk or run
+export const KIND_CFG: Record<Kind, { climb: boolean; speed: boolean; met: number; minStep: number; maxMs: number; checkins: number[] }> = {
+  hike: { climb: true, speed: false, met: 5.3, minStep: 5, maxMs: 3, checkins: [0, 3600, 7200, 10800, 14400] },
+  walk: { climb: false, speed: false, met: 3.5, minStep: 5, maxMs: 3.5, checkins: [0, 1800, 3600, 7200] },
+  run: { climb: false, speed: false, met: 9.8, minStep: 5, maxMs: 9, checkins: [0, 1800, 3600, 5400, 7200] },
+  ride: { climb: true, speed: true, met: 7.5, minStep: 8, maxMs: 20, checkins: [0, 3600, 7200, 10800, 14400] },
+}
+export const spd = (m: number, s: number, u: Units) => (s > 0 && m >= 10 ? (m / per(u) / (s / 3600)).toFixed(1) : '--')
+export const kcal = (m: number, g: number, secs = 0, k: Kind = 'hike') =>
+  secs > 0 ? Math.round(KIND_CFG[k].met * 65 * (secs / 3600) + (k === 'hike' ? g * 0.5 : 0)) : Math.round((m / 1000) * 65 + g * 0.6)
 export const sameDay = (a: number, b: number) => new Date(a).toDateString() === new Date(b).toDateString()
 export function trimEnds(route: Pt[], on: boolean, cut = 150) {
   if (!on || route.length < 4) return route

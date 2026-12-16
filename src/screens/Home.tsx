@@ -31,7 +31,7 @@ export default function Home({ name, recs, onOpen, onProfile }: {
 
   const weekRecs = recs.filter(r => days.some(d => sameDay(r.ts, d)))
   const sum = (f: (r: Rec) => number) => weekRecs.reduce((s, r) => s + f(r), 0)
-  const wDist = sum(r => r.distM) / per, wSecs = sum(r => r.secs), wGain = sum(r => r.gain), wKcal = sum(r => kcal(r.distM, r.gain))
+  const wDist = sum(r => r.distM) / per, wSecs = sum(r => r.secs), wGain = sum(r => r.gain), wKcal = sum(r => kcal(r.distM, r.gain, r.secs, r.type ?? 'hike'))
   const dayRecs = recs.filter(r => sameDay(r.ts, sel))
 
   return (
@@ -71,7 +71,7 @@ export default function Home({ name, recs, onOpen, onProfile }: {
         <div className="card flex flex-col items-center gap-2 rounded-2xl p-8 text-center">
           <span className="grid size-14 place-items-center rounded-full bg-accent/15 text-accent"><Mountain className="size-7" /></span>
           <b>No activity on this day</b>
-          <p className="text-sm text-mute">Tap the orange play button to record a hike.</p>
+          <p className="text-sm text-mute">Tap the orange play button to record an activity.</p>
         </div>
       ) : dayRecs.map(r => (
         <CheckRow key={r.id} icon={<Mountain className="size-5" />} label={title(r)} sub={`${dateLine(r)} · ${hms(r.secs)}`} onClick={() => onOpen(r)} />

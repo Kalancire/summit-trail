@@ -16,6 +16,7 @@ type Summit = { alt: number; lat: number; lng: number; name?: string; visits: { 
 function summits(recs: Rec[]): Summit[] {
   const out: Summit[] = []
   for (const r of [...recs].sort((a, b) => a.ts - b.ts)) {
+    if ((r.type ?? 'hike') !== 'hike') continue
     const p = r.peak ?? peakOf(r.route); if (!p) continue
     const s = out.find(x => hav({ ...x, alt: 0, t: 0 }, { ...p, alt: 0, t: 0 }) < 200)
     if (s) { s.visits.push({ ts: r.ts, id: r.id }); s.alt = Math.max(s.alt, p.alt); s.name ||= p.name }

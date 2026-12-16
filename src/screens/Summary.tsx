@@ -3,7 +3,7 @@ import { Flame, Mountain, Pause, Route as RouteIcon, Share2, Trash2, Play } from
 import MapView from '../components/MapView'
 import { Back, Btn, Mini } from '../components/ui'
 import { Elevation } from '../components/charts'
-import { KIND_LABEL, WP_EMOJI, calc, dateLine, dist, hav, hms, kcal, pace, splits, title, trimEnds, type Cp, type Kind, type Rec } from '../lib/core'
+import { KIND_CFG, KIND_LABEL, spd, WP_EMOJI, calc, dateLine, dist, hav, hms, kcal, pace, splits, title, trimEnds, type Cp, type Kind, type Rec } from '../lib/core'
 import { cumDist, peakOf } from '../lib/trail'
 import { delRec, updateRec, useSettings } from '../lib/store'
 import { renderVideo, saveVideo } from '../lib/video'
@@ -23,7 +23,7 @@ export default function Summary({ rec, onBack, onSaveTrail }: { rec: Rec; onBack
   const patch = (p: Partial<Rec>) => { latest.current = { ...latest.current, ...p }; updateRec(latest.current) }
   const saveMeta = (m = meta) => patch({ ...m, name: m.name.trim() || undefined })
   const [cps, setCps] = useState<Cp[]>(rec.cps ?? [])
-  const peak = rec.peak ?? peakOf(rec.route)
+  const peak = (rec.type ?? 'hike') === 'hike' ? (rec.peak ?? peakOf(rec.route)) : undefined
   const cum = useMemo(() => cumDist(rec.route), [rec.route])
   const atKm = (c: Cp) => { let bi = 0, bd = Infinity; rec.route.forEach((p, i) => { const d = hav(p, { ...p, lat: c.lat, lng: c.lng }); if (d < bd) { bd = d; bi = i } }); return cum[bi] ?? 0 }
   const sp = useMemo(() => splits(route, units), [route, units])
@@ -68,9 +68,9 @@ export default function Summary({ rec, onBack, onSaveTrail }: { rec: Rec; onBack
         <div className="card mt-5 rounded-2xl px-5 py-4">
           <div className="flex items-center justify-between">
             <span>{title({ ...rec, name: meta.name || undefined, type: meta.type })}</span>
-            <span className="flex items-center gap-1.5 text-sm"><b>{kcal(rec.distM, rec.gain)}</b><Flame className="glow size-5 fill-accent text-accent" /></span>
+            <span className="flex items-center gap-1.5 text-sm"><b>{kcal(rec.distM, rec.gain, rec.secs, rec.type ?? 'hike')}</b><Flame className="glow size-5 fill-accent text-accent" /></span>
           </div>
-          <div className="mt-2 flex justify-between text-sm"><b>{dist(rec.distM, units)}</b><b>{hms(rec.secs)}</b><b>{Math.round(rec.gain)} m</b></div>
+          <div className="mt-2 flex justify-between text-sm"><b>{dist(rec.distM, units)}</b><b>{hms(rec.secs)}</b>{KIND_CFG[rec.type ?? 'hike'].climb ? <b>{Math.round(rec.gain)} m</b> : <b>{spd(rec.distM, rec.secs, units)} {units === 'km' ? 'km/h' : 'mph'}</b>}</div>
         </div>
 
         {peak && (
@@ -94,7 +94,7 @@ export default function Summary({ rec, onBack, onSaveTrail }: { rec: Rec; onBack
         </div>
 
         <div className="card mt-5 rounded-2xl p-5">
-          <div className="mb-2 flex flex-wrap justify-between gap-3"><Mini label="Climb" value={`${Math.round(rec.gain)} m`} /><Mini label="Calories" value={`${kcal(rec.distM, rec.gain)} kcal`} /><Mini label="Steps (est.)" value={Math.round(rec.distM / 0.75).toLocaleString()} />{rec.hrAvg ? <Mini label="Heart rate" value={`${rec.hrAvg} avg · ${rec.hrMax} max`} /> : null}</div>
+          <div className="mb-2 flex flex-wrap justify-between gap-3">{KIND_CFG[rec.type ?? 'hike'].climb ? <Mini label="Climb" value={`${Math.round(rec.gain)} m`} /> : <Mini label="Avg speed" value={`${spd(rec.distM, rec.secs, units)} ${units === 'km' ? 'km/h' : 'mph'}`} />}<Mini label="Calories" value={`${kcal(rec.distM, rec.gain, rec.secs, rec.type ?? 'hike')} kcal`} />{rec.type !== 'ride' && <Mini label="Steps (est.)" value={Math.round(rec.distM / (rec.type === 'run' ? 1.05 : 0.75)).toLocaleString()} />}{rec.hrAvg ? <Mini label="Heart rate" value={`${rec.hrAvg} avg · ${rec.hrMax} max`} /> : null}</div>
           <Elevation route={route} />
         </div>
         </>}

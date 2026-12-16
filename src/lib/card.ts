@@ -1,5 +1,5 @@
 import logo from '../assets/logo.png'
-import { dateLine, hms, pace, title, trimEnds, type Rec, type Units } from './core'
+import { KIND_CFG, dateLine, hms, pace, spd, title, trimEnds, type Rec, type Units } from './core'
 
 /** 1080x1350 share image: route shape, distance and stats (no map tiles, so it always works offline). */
 const BASE = () => getComputedStyle(document.documentElement).getPropertyValue('--bg-base').trim() || '#2b2b2b'
@@ -23,7 +23,7 @@ export async function renderCard(rec: Rec, units: Units, accent: string, hide: b
   g.fillStyle = '#8e8e8e'; g.font = '34px sans-serif'; g.fillText(dateLine(rec), W / 2, 245)
   g.fillStyle = accent; g.font = 'bold 150px sans-serif'; g.fillText(`${(rec.distM / (units === 'km' ? 1000 : 1609.344)).toFixed(2)} ${units}`, W / 2, 1030)
   g.fillStyle = '#ededed'; g.font = 'bold 54px sans-serif'
-  ;[[hms(rec.secs), 'Time'], [pace(rec.distM, rec.secs, units), `Pace /${units}`], [`${Math.round(rec.gain)} m`, 'Climb']].forEach(([v, l], i) => {
+  ;[[hms(rec.secs), 'Time'], [pace(rec.distM, rec.secs, units), `Pace /${units}`], KIND_CFG[rec.type ?? 'hike'].climb ? [`${Math.round(rec.gain)} m`, 'Climb'] : [spd(rec.distM, rec.secs, units), units === 'km' ? 'Speed km/h' : 'Speed mph']].forEach(([v, l], i) => {
     g.fillStyle = '#ededed'; g.font = 'bold 54px sans-serif'; g.fillText(v, 220 + i * 320, 1150)
     g.fillStyle = '#8e8e8e'; g.font = '30px sans-serif'; g.fillText(l, 220 + i * 320, 1195)
   })
