@@ -73,7 +73,13 @@ jobs:
           grep -n "versionCode\|versionName" $f
       - name: Build debug APK
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon
+        run: |
+          for i in 1 2 3 4; do
+            ./gradlew assembleDebug --no-daemon && exit 0
+            echo "Gradle download failed (attempt $i), retrying in 60s..."
+            sleep 60
+          done
+          exit 1
       - run: cp android/app/build/outputs/apk/debug/app-debug.apk SummitTrail.apk
       - name: Check the APK is signed with debug.keystore (same key = it installs over the old app)
         run: |
