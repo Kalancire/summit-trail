@@ -10,7 +10,7 @@ uniform vec2 uRes; uniform vec4 uB[7]; uniform vec3 uBC[7]; uniform vec3 uBase;
 void main(){
   vec2 uv = gl_FragCoord.xy / uRes; float asp = uRes.x / uRes.y; vec2 p = vec2(uv.x * asp, uv.y);
   vec3 col = uBase;
-  for (int i = 0; i < 7; i++) { vec2 d = (p - uB[i].xy) / uB[i].zw; col += uBC[i] * exp(-dot(d, d)) * 0.85; }
+  for (int i = 0; i < 7; i++) { vec2 d = (p - uB[i].xy) / uB[i].zw; col += uBC[i] * exp(-dot(d, d)) * 0.42; }
   col = 1.0 - exp(-col * 1.3);                                   // soft tone-map: overlaps blend instead of burning out
   col *= mix(0.72, 1.0, smoothstep(1.3, 0.2, length(uv - 0.5) * 1.2));
   col += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 120.0;   // grain: no colour banding

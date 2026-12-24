@@ -2,7 +2,11 @@ import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { App as Cap } from '@capacitor/app'
 import { AnimatePresence, motion } from 'motion/react'
 import { title, type Rec, type Screen, type Trail } from './lib/core'
-import { getRecs, getUser, signOut, signedIn, syncAll } from './lib/store'
+import { getRecs, getUser, signOut, signedIn, syncAll, useSettings } from './lib/store'
+import { badges } from './lib/awards'
+import { music, sfx, unlockAudio } from './lib/sfx'
+import { notify } from './lib/notify'
+import WarnFx from './components/WarnFx'
 import Nav from './components/Nav'
 import Auth from './screens/Auth'
 import Home from './screens/Home'
@@ -35,6 +39,17 @@ export default function App() {
     return () => { if ('cancelIdleCallback' in window) cancelIdleCallback(id) }
   }, [])
   const cur = useRef(screen); cur.current = screen
+  const st = useSettings(), badgeN = useRef(-1)
+  useEffect(() => {   // button tap sound, and unlock audio on the first touch
+    const h = (e: PointerEvent) => { unlockAudio(); if ((e.target as HTMLElement | null)?.closest?.('button,a,[role=button]')) sfx('tap') }
+    document.addEventListener('pointerdown', h, true); return () => document.removeEventListener('pointerdown', h, true)
+  }, [])
+  useEffect(() => { music(!!st.music && screen !== 'live') }, [st.music, st.musicVol, screen])
+  useEffect(() => {   // new badge jingle
+    const n = badges(getRecs()).filter(b => b.val >= b.goal).length
+    if (badgeN.current >= 0 && n > badgeN.current) { sfx('badge'); void notify('New badge unlocked', 'Open Awards to see it.') }
+    badgeN.current = n
+  }, [screen, ver])
 
   useEffect(() => {
     const h = Cap.addListener('backButton', () => {
@@ -89,6 +104,7 @@ export default function App() {
         </Suspense>
         </motion.div>
       </AnimatePresence>
+      <WarnFx />
       {(screen === 'home' || screen === 'history' || screen === 'trails' || screen === 'profile') && <Nav tab={screen} go={s => { if (s === 'live') setFollow(null); if (s === 'profile') setSTab(1); setScreen(s) }} />}
     </>
   )

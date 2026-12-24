@@ -1,4 +1,7 @@
 import { useState } from 'react'
+import { fireWarn, sfx } from '../lib/sfx'
+import { testNotify } from '../lib/notify'
+import { BUILD, checkUpdate } from '../lib/update'
 import { Legal } from './Auth'
 import { DEFAULT_CUSTOM, THEMES, themeOf, type Custom, type Theme } from '../lib/themes'
 import { setSettings, useSettings } from '../lib/store'
@@ -23,7 +26,8 @@ const Swatch = ({ t, on, pick }: { t: Theme; on: boolean; pick: () => void }) =>
 
 export default function General() {
   const s = useSettings(), cur = themeOf(s), custom = s.custom ?? DEFAULT_CUSTOM
-  const [terms, setTerms] = useState(false)
+  const [terms, setTerms] = useState(false), [um, setUm] = useState('')
+  const check = async () => { setUm('Checking…'); const u = await checkUpdate(true); if (u) { setUm(`Build ${u.build} found`); window.open(u.url, '_blank') } else setUm(BUILD ? 'You are up to date' : 'Only in release builds') }
   const setC = (p: Partial<Custom>) => setSettings({ theme: 'custom', custom: { ...custom, ...p } })
   return (
     <div className="space-y-5">
@@ -49,7 +53,25 @@ export default function General() {
         <Slide label="Background speed" v={s.speed ?? 1} min={0.3} max={2.5} step={0.1} set={n => setSettings({ speed: n })} fmt={n => `${n.toFixed(1)}x`} />
         <Slide label="Glass blur (nav bar)" v={s.blur ?? 18} min={0} max={40} step={1} set={n => setSettings({ blur: n })} fmt={n => `${n}px`} />
         <Slide label="Glass strength" v={s.glass ?? 10} min={4} max={30} step={1} set={n => setSettings({ glass: n })} fmt={n => `${n}%`} />
-        <button onClick={() => setSettings({ theme: 'aurora', anim: true, speed: 1, blur: 18, glass: 10 })} className="w-full py-3 text-left text-sm text-accent">Reset appearance</button>
+        <button onClick={() => setSettings({ theme: 'glass', anim: true, speed: 1, blur: 18, glass: 10 })} className="w-full py-3 text-left text-sm text-accent">Reset appearance</button>
+      </div>
+
+      <div className="card divide-y divide-white/10 rounded-[2rem] px-5 py-2">
+        <b className="block py-3 text-lg">Sound &amp; alerts</b>
+        <Row label="Sound effects" hint="Taps, start and stop, checkpoints, awards"><Sw on={s.sfx !== false} set={v => { setSettings({ sfx: v }); if (v) setTimeout(() => sfx('ok'), 50) }} /></Row>
+        <Slide label="Effects volume" v={s.sfxVol ?? 60} min={0} max={100} step={5} set={n => setSettings({ sfxVol: n })} fmt={n => `${n}%`} />
+        <Row label="Ambient music" hint="Soft background music. It stops while you record"><Sw on={!!s.music} set={v => setSettings({ music: v })} /></Row>
+        <Slide label="Music volume" v={s.musicVol ?? 30} min={0} max={100} step={5} set={n => setSettings({ musicVol: n })} fmt={n => `${n}%`} />
+        <Row label="Phone notifications" hint="Warnings and awards while the app is in the background"><Sw on={s.notif !== false} set={v => setSettings({ notif: v })} /></Row>
+        <div className="flex gap-2 py-3 text-sm font-bold">
+          <button onClick={() => sfx('badge')} className="card flex-1 rounded-full py-2 text-accent">Test sound</button>
+          <button onClick={() => fireWarn('warn')} className="card flex-1 rounded-full py-2 text-accent">Test warning</button>
+          <button onClick={testNotify} className="card flex-1 rounded-full py-2 text-accent">Test alert</button>
+        </div>
+      </div>
+
+      <div className="card divide-y divide-white/10 rounded-[2rem] px-5 py-2">
+        <Row label="App updates" hint={BUILD ? `This is build ${BUILD}${um ? ' · ' + um : ''}` : 'Development build'}><button onClick={check} className="card rounded-full px-4 py-1.5 text-sm font-bold text-accent">Check</button></Row>
       </div>
 
       <div className="card divide-y divide-white/10 rounded-[2rem] px-5 py-2">

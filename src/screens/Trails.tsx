@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import Awards from './Awards'
+import PhGuide from '../components/PhGuide'
 import { parseGpx } from '../lib/gpx'
 import { makeTrail } from '../lib/trail'
 import { Download, Upload, Mountain, PencilLine, Route as RouteIcon } from 'lucide-react'
@@ -49,8 +50,8 @@ export default function Trails({ recs, trails, onOpen, onOpenRec, onDraw, onChan
   }
   return (
     <div className="mx-auto max-w-md px-5 pb-36 safe-top">
-      <h1 className="mb-4 text-3xl font-bold">{tab === 0 ? 'My Trails' : tab === 1 ? 'Peak passport' : 'Awards'}</h1>
-      <Tabs items={['Trails', 'Peaks', 'Awards']} on={tab} set={setTab} />
+      <h1 className="mb-4 text-3xl font-bold">{tab === 0 ? 'My Trails' : tab === 1 ? 'Peak passport' : tab === 3 ? 'PH hikes guide' : 'Awards'}</h1>
+      <Tabs items={['Trails', 'Peaks', 'Awards', 'PH guide']} on={tab} set={setTab} />
 
       {tab === 0 ? <>
         <div className="mt-4 flex gap-3">
@@ -88,7 +89,7 @@ export default function Trails({ recs, trails, onOpen, onOpenRec, onDraw, onChan
             </div>
           </button>
         ))}
-      </> : tab === 2 ? <Awards recs={recs} onOpen={onOpenRec} /> : <>
+      </> : tab === 2 ? <Awards recs={recs} onOpen={onOpenRec} /> : tab === 3 ? <PhGuide /> : <>
         <div className="card mt-4 flex justify-around rounded-2xl p-4 text-center">
           <span><b className="block text-2xl text-accent">{peaks.length}</b><small className="text-xs text-mute">Peaks logged</small></span>
           <span><b className="block text-2xl text-accent">{peaks.length ? Math.max(...peaks.map(p => p.alt)) : 0} m</b><small className="text-xs text-mute">Highest</small></span>

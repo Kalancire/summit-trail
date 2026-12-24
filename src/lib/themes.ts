@@ -2,6 +2,7 @@ export type Theme = { id: string; name: string; emoji: string; base: string; acc
 export type Custom = { accent: string; base: string; c1: string; c2: string }
 
 export const THEMES: Theme[] = [
+  { id: 'glass', name: 'Glass', emoji: '🫧', base: '#0c0e14', accent: '#8fb0ff', blobs: ['#2a3a5c', '#3a4a66', '#243049', '#34425e', '#2b3550'] },
   { id: 'lava', name: 'Lava', emoji: '🌋', base: '#1a0a08', accent: '#ff5a1f', blobs: ['#ff3d00', '#ff9100', '#d50000', '#ff6f00', '#b71c1c'] },
   { id: 'aurora', name: 'Aurora', emoji: '🌌', base: '#050818', accent: '#4f8bff', blobs: ['#0e9fb4', '#14b87a', '#b02468', '#6d4fe0', '#2f5bd8'] },
   { id: 'ocean', name: 'Ocean', emoji: '🌊', base: '#031325', accent: '#29b6f6', blobs: ['#0077b6', '#00b4d8', '#48cae4', '#023e8a', '#0096c7'] },
@@ -16,11 +17,10 @@ export const THEMES: Theme[] = [
   { id: 'midnight', name: 'Midnight', emoji: '🌙', base: '#0b0b10', accent: '#94a3b8', blobs: ['#334155', '#475569', '#1e293b', '#64748b', '#0f172a'] },
 ]
 export const customTheme = (c: Custom): Theme => ({ id: 'custom', name: 'Custom', emoji: '🎨', base: c.base, accent: c.accent, blobs: [c.c1, c.c2, c.c1, c.c2, c.accent] })
-export const DEFAULT_CUSTOM: Custom = { accent: '#ff4fd8', base: '#10081c', c1: '#7c3aed', c2: '#06b6d4' }
-const LEGACY = ['aurora', 'ocean', 'forest', 'galaxy', 'sakura']   // old accent-colour setting
+export const DEFAULT_CUSTOM: Custom = { accent: '#8fb0ff', base: '#0c0e14', c1: '#3a4a66', c2: '#2a3a5c' }
 
 export function themeOf(s: { theme?: string; custom?: Custom; accent?: number }): Theme {
   if (s.theme === 'custom') return customTheme(s.custom ?? DEFAULT_CUSTOM)
-  const id = s.theme ?? LEGACY[s.accent ?? 0] ?? 'aurora'
+  const id = s.theme ?? 'glass'
   return THEMES.find(t => t.id === id) ?? THEMES[0]
 }

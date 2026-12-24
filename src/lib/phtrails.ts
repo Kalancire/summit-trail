@@ -1,0 +1,11 @@
+export type PhHike = { name: string; place: string; level: string; dist: string; time: string; masl?: number; lat: number; lng: number; tip: string; warn?: string }
+// Approximate, general information. Always confirm routes, fees and closures with the local tourism office / DENR and use a registered guide.
+export const PH_HIKES: PhHike[] = [
+  { name: 'Mt. Pulag', place: 'Benguet', level: 'Easy to moderate (Ambangeg trail)', dist: '≈ 4 km to the summit', time: '2–3 h up', masl: 2922, lat: 16.5967, lng: 120.8967, tip: 'Best sea of clouds at sunrise. It is very cold at night, so bring warm layers. Register and attend the orientation.' },
+  { name: 'Mt. Apo', place: 'Davao del Sur / Cotabato', level: 'Hard, multi-day', dist: 'Multi-day climb', time: '2–3 days', masl: 2954, lat: 6.9875, lng: 125.27, tip: 'Highest peak in the Philippines. Go with a licensed guide and a permit. Sulfur vents near the top: bring a mask.', warn: 'Trails can close during dry-season fire risk or bad weather.' },
+  { name: 'Mt. Batulao', place: 'Nasugbu, Batangas', level: 'Easy to moderate', dist: '≈ 6–8 km traverse', time: '3–5 h', masl: 811, lat: 14.0431, lng: 120.8, tip: 'Start early: the ridge has almost no shade. Good first mountain near Manila.' },
+  { name: 'Mt. Pico de Loro', place: 'Cavite / Batangas', level: 'Moderate', dist: '≈ 8–10 km round trip', time: '5–7 h', masl: 664, lat: 14.2, lng: 120.6333, tip: 'The "Monolith" rock needs a rope and a guide. Muddy and slippery after rain.' },
+  { name: 'Mt. Makiling', place: 'Laguna', level: 'Moderate', dist: '≈ 10–12 km', time: '6–8 h', masl: 1090, lat: 14.1342, lng: 121.1938, tip: 'Forest reserve with leeches in the wet season. Bring plenty of water and register at the entrance.' },
+  { name: 'Mt. Arayat', place: 'Pampanga', level: 'Moderate', dist: '≈ 6–8 km round trip', time: '4–6 h', masl: 1026, lat: 15.2, lng: 120.7333, tip: 'Hot and dry. Leave at dawn and carry extra water.' },
+  { name: 'Pinatubo crater lake', place: 'Tarlac / Zambales', level: 'Easy', dist: '4x4 ride + ≈ 2 km trek', time: '1–2 h trek', lat: 15.1429, lng: 120.3496, tip: 'Go with a tour operator from Capas. The 4x4 ride through the river is rough, bring a dry bag.' },
+]

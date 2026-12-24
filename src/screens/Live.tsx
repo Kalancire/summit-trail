@@ -7,6 +7,8 @@ import { Camera, Flag, Heart, Navigation, Pause, Play, Radio, Share2, Square, Un
 import MapView from '../components/MapView'
 import CheckpointSheet from '../components/CheckpointSheet'
 import { Back, Mini } from '../components/ui'
+import { fireWarn, sfx } from '../lib/sfx'
+import { askNotify, notify } from '../lib/notify'
 import { kcal, KIND_CFG, KIND_LABEL, calc, spd, dist, hav, hms, pace, title, type Cp, type Kind, type Pt, type Rec, type Trail } from '../lib/core'
 import { toAvatar } from '../lib/image'
 import { addRec, clearDraft, getDraft, getSettings, getUser, saveDraft, setSettings, useSettings } from '../lib/store'
@@ -98,7 +100,11 @@ export default function Live({ onExit, trail }: { onExit: (r: Rec | null, t?: Tr
     ptsRef.current = [...ptsRef.current, p]; setPts(a => [...a, p]); lastMove.current = now
     if (auto.current) { auto.current = false; since.current = Date.now(); run.current = true; setSt('run'); setMsg('') }
   }
-  const setWarn = (k: string, text: string | null) => setWarns(w => { const n = { ...w }; if (text) n[k] = text; else delete n[k]; return n })
+  const warnSeen = useRef<Record<string, string>>({})
+  const setWarn = (k: string, text: string | null) => {
+    if (text) { if (warnSeen.current[k] !== text) { warnSeen.current[k] = text; fireWarn(/typhoon|do not hike|storm/i.test(text) ? 'alarm' : 'warn'); void notify('Summit Trail warning', text, 'alerts') } } else delete warnSeen.current[k]
+    setWarns(w => { const n = { ...w }; if (text) n[k] = text; else delete n[k]; return n })
+  }
   const alert2 = (k: string, text: string) => { setWarn(k, text); say(text); buzz() }
 
   // per GPS fix: heading, progress along a followed trail, off-trail alert
@@ -130,7 +136,7 @@ export default function Live({ onExit, trail }: { onExit: (r: Rec | null, t?: Tr
     const recording = run.current || auto.current, S = getSettings()
     if (run.current && S.autoPause !== false && ptsRef.current.length > 3 && now - lastMove.current > 40000) {
       acc.current += now - since.current; since.current = 0; run.current = false; auto.current = true
-      setSt('pause'); setSecs(elapsed()); setMsg('Auto-paused: you stopped moving. It resumes when you move.')
+      sfx('pause'); setSt('pause'); setSecs(elapsed()); setMsg('Auto-paused: you stopped moving. It resumes when you move.')
     }
     if (recording && S.safety !== false) {
       if (!stillAsk) {
@@ -220,12 +226,14 @@ export default function Live({ onExit, trail }: { onExit: (r: Rec | null, t?: Tr
   useEffect(() => {
     const U = units === 'km' ? 1000 : 1609.344, k = Math.floor(d / U)
     if (k <= lastK.current) return
-    lastK.current = k
+    lastK.current = k; sfx('km'); void notify(`${k} ${units === 'km' ? 'km' : 'mi'} done`, 'Keep going, nice pace.')
     if (saver.current || getSettings().voice === false || !('speechSynthesis' in window)) return
     const s = elapsed(), w = units === 'km' ? 'kilometer' : 'mile'
     speechSynthesis.speak(new SpeechSynthesisUtterance(`${k} ${w}${k > 1 ? 's' : ''}. Time ${Math.floor(s / 60)} minutes. ${kind === 'ride' ? `Speed ${spd(d, s, units)} ${units === 'km' ? 'kilometers' : 'miles'} per hour` : `Pace ${pace(d, s, units).replace(':', ' ')} per ${w}`}`))
   }, [d])
 
+  useEffect(() => { if (dueAsk) { fireWarn('alarm'); void notify('Check-in time', 'Are you okay? Open Summit Trail to confirm.', 'alerts') } }, [dueAsk])
+  useEffect(() => { if (stillAsk) { fireWarn('alarm'); void notify('Are you okay?', stillAsk === 'fall' ? 'A possible fall was detected.' : 'No movement for a while.', 'alerts') } }, [stillAsk])
   const stopTrack = async () => {
     if (track.current) {
       const id = track.current; track.current = null
@@ -275,6 +283,7 @@ export default function Live({ onExit, trail }: { onExit: (r: Rec | null, t?: Tr
       if (l) fix(l.latitude, l.longitude, l.altitude, l.accuracy)
     })
   const start = async (resume = false) => {
+    sfx(resume ? 'resume' : 'start'); void askNotify()
     setMsg('')
     // iOS only lets the page speak after a tap: say an empty phrase now so later voice cues work
     if ('speechSynthesis' in window) { try { speechSynthesis.speak(new SpeechSynthesisUtterance('')) } catch { /* no speech */ } }
@@ -307,7 +316,7 @@ export default function Live({ onExit, trail }: { onExit: (r: Rec | null, t?: Tr
     const l = meRef.current; if (!l) { setMsg('Waiting for GPS fix…'); return }
     setMsg(''); setSheet({ lat: l.lat, lng: l.lng, t: Date.now(), ...(photo ? { photo } : {}) })
   }
-  const saveCp = (c: Cp) => { setCps(a => [...a, c]); setSheet(null); navigator.vibrate?.(40) }
+  const saveCp = (c: Cp) => { setCps(a => [...a, c]); setSheet(null); navigator.vibrate?.(40); sfx('checkpoint') }
   const finish = async () => {
     const s = elapsed(); run.current = false; since.current = 0; await stopTrack(); hrConn.current?.stop(); stopLive()
     if (d < 20 || s < 5) { alert('Too short to save. Record at least 20 m and 5 seconds, outdoors with GPS.'); clearDraft(); onExit(null); return }
@@ -345,11 +354,11 @@ export default function Live({ onExit, trail }: { onExit: (r: Rec | null, t?: Tr
   return (
     <div className="relative h-dvh">
       <MapView route={pts} me={me} cps={cps} follow ghost={trail?.route} wps={trail?.wps} guide={bt?.path} className="absolute inset-0" />
-      <div className="safe-top absolute left-5 top-0 flex gap-3"><Back onClick={leave} /><button onClick={share} aria-label="Share my location" className="card grid size-11 place-items-center rounded-full text-accent"><Share2 className="size-5" /></button><button onClick={() => setSosOpen(true)} aria-label="SOS" className="grid size-11 place-items-center rounded-full bg-red-600 text-xs font-extrabold text-white shadow-[0_6px_16px_-6px_#dc2626]">SOS</button></div>
+      <div className="safe-top absolute left-5 top-0 flex gap-3"><Back onClick={leave} /><button onClick={share} aria-label="Share my location" className="card grid size-11 place-items-center rounded-full text-accent"><Share2 className="size-5" /></button><button onClick={() => (sfx('alarm'), setSosOpen(true))} aria-label="SOS" className="grid size-11 place-items-center rounded-full bg-red-600 text-xs font-extrabold text-white shadow-[0_6px_16px_-6px_#dc2626]">SOS</button></div>
       {Object.keys(warns).length > 0 && (
         <div className="absolute inset-x-4 top-[calc(max(env(safe-area-inset-top),1.25rem)+3.75rem)] z-10 flex flex-col gap-2">
           {Object.entries(warns).map(([k, w]) => (
-            <button key={k} onClick={() => setWarn(k, null)} className={`flex items-center gap-2 rounded-2xl px-3 py-2 text-left text-xs font-bold text-white shadow-lg ${k === 'off' || k === 'bat' ? 'bg-red-600' : k === 'rain' ? 'bg-blue-600' : 'bg-amber-600'}`}>
+            <button key={k} onClick={() => setWarn(k, null)} className={`warn-shake flex items-center gap-2 rounded-2xl px-3 py-2 text-left text-xs font-bold text-white shadow-lg backdrop-blur ${k === 'off' || k === 'bat' ? 'bg-red-500/85' : k === 'rain' ? 'bg-slate-500/85' : 'bg-amber-500/80'}`}>
               <span className="flex-1">{w}</span><X className="size-4 shrink-0 opacity-80" />
             </button>
           ))}
@@ -428,10 +437,10 @@ export default function Live({ onExit, trail }: { onExit: (r: Rec | null, t?: Tr
               </motion.button>
               <motion.button whileTap={{ scale: 0.9 }} onClick={() => cam.current?.click()} className="card grid size-14 place-items-center rounded-full text-accent"><Camera className="size-6" /></motion.button>
               <motion.button whileTap={{ scale: 0.9 }} onClick={() => setBack(v => !v)} aria-label="Backtrack" className={`grid size-14 place-items-center rounded-full ${back ? 'grad text-white' : 'card text-accent'}`}><Undo2 className="size-6" /></motion.button>
-              <motion.button whileTap={{ scale: 0.9 }} onClick={toggle} className="card grid size-14 place-items-center rounded-full text-accent">
+              <motion.button whileTap={{ scale: 0.9 }} onClick={() => { sfx(st === 'run' ? 'pause' : 'resume'); toggle() }} className="card grid size-14 place-items-center rounded-full text-accent">
                 {st === 'run' ? <Pause className="size-7" /> : <Play className="size-7" />}
               </motion.button>
-              <motion.button whileTap={{ scale: 0.9 }} onClick={finish} className="grad grid size-14 place-items-center rounded-full text-white">
+              <motion.button whileTap={{ scale: 0.9 }} onClick={() => { sfx('stop'); finish() }} className="grad grid size-14 place-items-center rounded-full text-white">
                 <Square className="size-7 fill-white" />
               </motion.button>
             </>

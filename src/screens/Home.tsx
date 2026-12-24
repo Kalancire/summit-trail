@@ -1,3 +1,4 @@
+import UpdateCard from '../components/UpdateCard'
 import { useState } from 'react'
 import { Download, Flame, Mountain, Route, Timer, TrendingUp } from 'lucide-react'
 import { dateLine, hms, kcal, sameDay, title, type Rec } from '../lib/core'
@@ -43,6 +44,7 @@ export default function Home({ name, recs, onOpen, onProfile }: {
         <Download className="size-5 text-accent" /><span className="flex-1 text-sm"><b>Download offline maps</b><span className="block text-xs text-mute">{dl || (saved ? `Area saved ${new Date(saved.at).toLocaleDateString()}` : 'Saves the map around you (about 8 km)')}</span></span>
       </button>
 
+      <UpdateCard />
       <Weather />
 
       <div className="mt-6"><Ruler value={wDist} unit={units} /></div>
